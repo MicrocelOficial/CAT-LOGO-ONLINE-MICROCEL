@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo y Simulador de Pagos Microcel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f3f4f6;
+    }
+    .quote-card-highlight {
+      background-color: #ecfdf5;
+      border-color: #10b981;
+      box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.1), 0 4px 6px -2px rgba(16, 185, 129, 0.05);
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            'primary': '#4f46e5',
+            'secondary': '#10b981',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="p-4 sm:p-8">
+  <div class="max-w-7xl mx-auto">
+    <!-- Encabezado con logo -->
+    <header class="flex flex-col sm:flex-row items-center justify-between mb-10 py-4 px-6 bg-white rounded-xl shadow-lg">
+      <div class="flex items-center space-x-3">
+        <img src="imagenes/logo-microcel.png" alt="Logo Microcel" class="w-16 h-16 rounded-full">
+        <div>
+          <h1 class="text-4xl font-extrabold text-gray-900">
+            <span class="text-primary">Microcel</span> Crédito
+          </h1>
+          <p class="text-sm text-gray-600">Catálogo de Equipos y Simulador de Pagos</p>
+        </div>
+      </div>
+      <nav class="mt-4 sm:mt-0 space-x-4">
+        <a href="#catalogo" class="text-primary font-semibold hover:underline">Catálogo</a>
+        <a href="#cotizacion" class="text-primary font-semibold hover:underline">Cotización</a>
+        <a href="#requisitos" class="text-primary font-semibold hover:underline">Requisitos</a>
+      </nav>
+    </header>
+
+    <!-- Buscador -->
+    <div class="bg-white p-4 mb-6 rounded-xl shadow-md flex items-center space-x-3">
+      <input id="search-input" type="text" placeholder="Buscar un equipo..." 
+             class="flex-grow border border-gray-300 rounded-lg p-2 focus:ring-secondary focus:border-secondary">
+      <button id="sort-price" class="bg-primary text-white px-4 py-2 rounded-lg shadow hover:bg-indigo-700">Ordenar por Precio</button>
+    </div>
+
+    <!-- Catálogo y Simulador -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8" id="catalogo">
+      <!-- Catálogo -->
+      <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-xl border border-gray-100">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-3">1. Selecciona un Equipo</h2>
+        <div id="loading-message" class="text-center py-10 text-gray-500">Cargando catálogo...</div>
+        <div id="catalog-container" class="grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Simulador -->
+      <div class="lg:col-span-1 sticky top-4" id="cotizacion">
+        <div class="bg-white p-6 rounded-2xl shadow-2xl border border-primary/20">
+          <h2 class="text-2xl font-bold text-primary mb-6 border-b pb-3">2. Tu Cotización</h2>
+          <p id="initial-message" class="text-center text-gray-500 py-10">
+            Haz clic en un teléfono del catálogo para empezar a cotizar.
+          </p>
+          <div id="simulator-controls" class="space-y-4 hidden">
+            <div class="flex items-center space-x-3 p-3 bg-indigo-50 rounded-lg">
+              <img id="selected-phone-img" class="w-12 h-12 rounded-lg object-cover" 
+                   src="https://placehold.co/48x48/cccccc/ffffff" alt="Teléfono seleccionado">
+              <div>
+                <p class="text-sm font-medium text-gray-500">Equipo:</p>
+                <p id="selected-phone-name" class="text-lg font-bold text-gray-900"></p>
+              </div>
+            </div>
+            <div>
+              <label for="down-payment-select" class="block text-sm font-medium text-gray-700 mb-1">
+                Enganche (Pago Inicial)
+              </label>
+              <select id="down-payment-select" 
+                      class="w-full p-3 border border-gray-300 rounded-lg focus:ring-secondary focus:border-secondary" 
+                      onchange="calculatePayment()"></select>
+            </div>
+            <div>
+              <label for="term-select" class="block text-sm font-medium text-gray-700 mb-1">
+                Plazo (Semanas)
+              </label>
+              <select id="term-select" 
+                      class="w-full p-3 border border-gray-300 rounded-lg focus:ring-secondary focus:border-secondary" 
+                      onchange="calculatePayment()">
+                <option value="12">12 Semanas</option>
+                <option value="16">16 Semanas</option>
+                <option value="20">20 Semanas</option>
+              </select>
+            </div>
+          </div>
+          <div id="results-section" class="mt-8 pt-4 border-t border-gray-200 hidden">
+            <div class="p-4 rounded-xl quote-card-highlight border-2">
+              <p class="text-sm font-bold text-secondary mb-1">¡Tu Pago Semanal es de:</p>
+              <p id="weekly-payment" class="text-4xl font-extrabold text-secondary">--</p>
+              <p id="total-price-display" class="text-sm text-gray-600 mt-2"></p>
+            </div>
+            <a id="whatsapp-link" href="#" target="_blank" 
+               class="mt-6 w-full flex items-center justify-center bg-secondary hover:bg-emerald-600 text-white font-bold py-3 px-4 rounded-full shadow-lg transition duration-300 transform hover:scale-[1.02]">
+              Enviar Cotización por WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recuadro de requisitos -->
+    <div id="requisitos" class="mt-12 bg-white p-6 rounded-2xl shadow-xl border border-yellow-300">
+      <h2 class="text-2xl font-bold text-yellow-600 mb-4 flex items-center">
+        Requisitos para obtener un teléfono a crédito
+      </h2>
+      <ul class="list-disc list-inside text-gray-700 space-y-2">
+        <li>📄 Identificación oficial (INE)</li>
+        <li>🏠 Comprobante de domicilio (CFE)</li>
+      </ul>
+      <p class="mt-4 text-sm text-gray-500">* Es necesario presentar estos documentos al momento de realizar tu trámite en la tienda.</p>
+    </div>
+
+    <!-- Pie de página -->
+    <footer class="mt-12 text-center text-gray-500 text-sm">
+      <p>&copy; 2024 Microcel. Visítanos en:</p>
+      <p class="font-semibold text-gray-700">Avenida 5 de mayo, colonia Balbuena, Río Grande, Oaxaca (frente a farmacias Doctor Borrego).</p>
+    </footer>
+  </div>
+
+  <!-- JSON de productos -->
+  <script id="phones-data" type="application/json">
+[
+  {
+    "id": 1,
+    "model": "Motorola G51 (128 GB, 4 GB)",
+    "price": 3799,
+    "img": "imagenes/Motorola G51 (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 2,
+    "model": "Motorola G50 5G (128 GB, 6 GB)",
+    "price": 3499,
+    "img": "imagenes/Motorola G50 5G (128 GB, 6 GB).jpg"
+  },
+  {
+    "id": 3,
+    "model": "Motorola G15 (64 GB, 4 GB)",
+    "price": 3950,
+    "img": "imagenes/Motorola G15 (64 GB, 4 GB).jpg"
+  },
+  {
+    "id": 4,
+    "model": "Motorola G24 (256 GB, 8 GB)",
+    "price": 3800,
+    "img": "imagenes/Motorola G24 (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 5,
+    "model": "Motorola G85 5G (256 GB, 8 GB)",
+    "price": 5950,
+    "img": "imagenes/Motorola G85 5G (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 6,
+    "model": "Motorola G84 5G (256 GB, 8 GB)",
+    "price": 4900,
+    "img": "imagenes/Motorola G84 5G (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 7,
+    "model": "Motorola G35 (128 GB, 4 GB)",
+    "price": 3900,
+    "img": "imagenes/Motorola G35 (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 8,
+    "model": "Motorola G05 (128 GB, 4 GB)",
+    "price": 2990,
+    "img": "imagenes/Motorola G05 (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 9,
+    "model": "Motorola G34 (256 GB, 8 GB)",
+    "price": 4799,
+    "img": "imagenes/Motorola G34 (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 10,
+    "model": "Motorola G04 (128 GB, 4 GB)",
+    "price": 2999,
+    "img": "imagenes/Motorola G04 (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 11,
+    "model": "Honor Play 9A (256 GB, 4 GB)",
+    "price": 3600,
+    "img": "imagenes/Honor Play 9A (256 GB, 4 GB).jpg"
+  },
+  {
+    "id": 12,
+    "model": "Honor X-7A (128 GB, 4 GB)",
+    "price": 3799,
+    "img": "imagenes/Honor X-7A (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 13,
+    "model": "Honor X8 (128 GB, 6 GB)",
+    "price": 5980,
+    "img": "imagenes/Honor X8 (128 GB, 6 GB).jpg"
+  },
+  {
+    "id": 14,
+    "model": "Honor X9C 5G (256 GB, 8 GB)",
+    "price": 6450,
+    "img": "imagenes/Honor X9C 5G (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 15,
+    "model": "Honor X6b Plus (256 GB, 8 GB)",
+    "price": 4200,
+    "img": "imagenes/Honor X6b Plus (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 16,
+    "model": "Honor X8b (256 GB, 8 GB)",
+    "price": 5500,
+    "img": "imagenes/Honor X8b (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 17,
+    "model": "Honor X5b Plus (256 GB, 4 GB)",
+    "price": 3300,
+    "img": "imagenes/Honor X5b Plus (256 GB, 4 GB).jpg"
+  },
+  {
+    "id": 18,
+    "model": "Honor X7b (256 GB, 8 GB)",
+    "price": 4750,
+    "img": "imagenes/Honor X7b (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 19,
+    "model": "Honor X6A (128 GB, 4 GB)",
+    "price": 2799,
+    "img": "imagenes/Honor X6A (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 20,
+    "model": "Redmi Note 12 (128 GB, 4 GB)",
+    "price": 4599,
+    "img": "imagenes/Redmi Note 12 (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 21,
+    "model": "Blu G64 (256 GB, 14 GB)",
+    "price": 3200,
+    "img": "imagenes/Blu G64 (256 GB, 14 GB).jpg"
+  },
+  {
+    "id": 22,
+    "model": "Blu Bold K20 (256 GB, 10 GB)",
+    "price": 3600,
+    "img": "imagenes/Blu Bold K20 (256 GB, 10 GB).jpg"
+  },
+  {
+    "id": 23,
+    "model": "Blu Bold K30 (256 GB, 4 GB)",
+    "price": 3800,
+    "img": "imagenes/Blu Bold K30 (256 GB, 4 GB).jpg"
+  },
+  {
+    "id": 24,
+    "model": "Samsung Galaxy A16 (128 GB, 4 GB)",
+    "price": 3900,
+    "img": "imagenes/Samsung Galaxy A16 (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 25,
+    "model": "Samsung Galaxy A15 (128 GB, 6 GB)",
+    "price": 3600,
+    "img": "imagenes/Samsung Galaxy A15 (128 GB, 6 GB).jpg"
+  },
+  {
+    "id": 26,
+    "model": "Samsung Galaxy A15 (128 GB, 4 GB)",
+    "price": 3200,
+    "img": "imagenes/Samsung Galaxy A15 (128 GB, 4 GB).jpg"
+  },
+  {
+    "id": 27,
+    "model": "Samsung Galaxy A36 (128 GB, 6 GB)",
+    "price": 5750,
+    "img": "imagenes/Samsung Galaxy A36 (128 GB, 6 GB).jpg"
+  },
+  {
+    "id": 28,
+    "model": "Infinix Hot 50 Pro (256 GB, 16 GB)",
+    "price": 4600,
+    "img": "imagenes/Infinix Hot 50 Pro (256 GB, 16 GB).jpg"
+  },
+  {
+    "id": 29,
+    "model": "Infinix Hot 50i (256 GB, 16 GB)",
+    "price": 3499,
+    "img": "imagenes/Infinix Hot 50i (256 GB, 16 GB).jpg"
+  },
+  {
+    "id": 30,
+    "model": "Infinix Hot 60i (256 GB, 8 GB)",
+    "price": 4300,
+    "img": "imagenes/Infinix Hot 60i (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 31,
+    "model": "Poco C75 (256 GB, 8 GB)",
+    "price": 3200,
+    "img": "imagenes/Poco C75 (256 GB, 8 GB).jpg"
+  },
+  {
+    "id": 32,
+    "model": "ZTE Axon 60 lite (256 GB, 4 GB)",
+    "price": 2900,
+    "img": "imagenes/ZTE Axon 60 lite (256 GB, 4 GB).jpg"
+  }
+]
+  <script>
+    let PHONES_DATA = [];
+    const ENGANCHE_OPTIONS = {
+      LOW: [500, 600, 700, 800],
+      MEDIUM: [800, 1000, 1200, 1500],
+      HIGH: [1500, 2000, 2500, 3000, 3500, 4000]
+    };
+    const WEEKLY_INTEREST_RATE = 0.05;
+    let selectedPhone = null;
+
+    const catalogContainer = document.getElementById('catalog-container');
+    const initialMessage = document.getElementById('initial-message');
+    const loadingMessage = document.getElementById('loading-message');
+    const simulatorControls = document.getElementById('simulator-controls');
+    const resultsSection = document.getElementById('results-section');
+    const selectedPhoneName = document.getElementById('selected-phone-name');
+    const selectedPhoneImg = document.getElementById('selected-phone-img');
+    const downPaymentSelect = document.getElementById('down-payment-select');
+    const termSelect = document.getElementById('term-select');
+    const weeklyPaymentDisplay = document.getElementById('weekly-payment');
+    const totalPriceDisplay = document.getElementById('total-price-display');
+    const whatsappLink = document.getElementById('whatsapp-link');
+
+    function formatCurrency(amount) {
+      return new Intl.NumberFormat('es-MX', {
+        style: 'currency',
+        currency: 'MXN',
+        minimumFractionDigits: 2,
+      }).format(amount);
+    }
+
+    function loadPhoneData() {
+      try {
+        const dataTag = document.getElementById('phones-data');
+        PHONES_DATA = JSON.parse(dataTag.textContent);
+
+        loadingMessage.classList.add('hidden');
+        renderCatalog(PHONES_DATA);
+
+      } catch (err) {
+        loadingMessage.textContent = "Error al cargar el catálogo (JSON inválido).";
+      }
+    }
+
+    function renderCatalog(data) {
+      catalogContainer.innerHTML = data.map(phone => `
+        <div id="phone-${phone.id}" 
+             class="phone-card bg-gray-50 p-4 rounded-xl shadow-md cursor-pointer transition duration-200 hover:shadow-lg hover:ring-2 hover:ring-primary/50 border border-gray-200"
+             onclick="selectPhone(${phone.id})">
+          <img src="${phone.img}" alt="${phone.model}" class="mx-auto w-24 h-24 sm:w-32 sm:h-32 rounded-lg object-cover mb-3" 
+               onerror="this.onerror=null;this.src='https://placehold.co/150x150/94a3b8/ffffff?text=No+Foto'">
+          <p class="text-sm font-semibold text-gray-800 truncate">${phone.model}</p>
+          <p class="text-xl font-bold text-primary">${formatCurrency(phone.price)}</p>
+        </div>
+      `).join('');
+    }
+
+    function selectPhone(id) {
+      selectedPhone = PHONES_DATA.find(p => p.id === id);
+
+      document.querySelectorAll('.phone-card').forEach(card => {
+        card.classList.remove('ring-4', 'ring-primary', 'shadow-2xl');
+        card.classList.add('shadow-md');
+      });
+      document.getElementById(`phone-${id}`).classList.add('ring-4', 'ring-primary', 'shadow-2xl');
+
+      initialMessage.classList.add('hidden');
+      simulatorControls.classList.remove('hidden');
+      resultsSection.classList.remove('hidden');
+
+      selectedPhoneName.textContent = selectedPhone.model;
+      selectedPhoneImg.src = selectedPhone.img;
+
+      populateDownPaymentOptions(selectedPhone.price);
+      calculatePayment();
+    }
+
+    function populateDownPaymentOptions(price) {
+      let options = [];
+      if (price < 3000) {
+        options = ENGANCHE_OPTIONS.LOW;
+      } else if (price < 5000) {
+        options = ENGANCHE_OPTIONS.MEDIUM;
+      } else {
+        options = ENGANCHE_OPTIONS.HIGH;
+      }
+      downPaymentSelect.innerHTML = options.map(amount => `
+        <option value="${amount}">${formatCurrency(amount)}</option>
+      `).join('');
+      calculatePayment();
+    }
+
+    function calculatePayment() {
+      if (!selectedPhone || !downPaymentSelect.value) {
+        weeklyPaymentDisplay.textContent = '--';
+        totalPriceDisplay.textContent = 'Selecciona un enganche.';
+        return;
+      }
+      const price = selectedPhone.price;
+      const downPayment = parseFloat(downPaymentSelect.value);
+      const term = parseInt(termSelect.value);
+      const principal = price - downPayment;
+      const compoundingFactor = Math.pow(1 + WEEKLY_INTEREST_RATE, term);
+      const totalRepayment = parseFloat((principal * compoundingFactor).toFixed(2));
+      const weeklyPayment = parseFloat((totalRepayment / term).toFixed(2));
+
+      weeklyPaymentDisplay.textContent = formatCurrency(weeklyPayment);
+      totalPriceDisplay.textContent = `Monto financiado: ${formatCurrency(principal)}. Total a pagar: ${formatCurrency(totalRepayment)}.`;
+
+      updateWhatsAppLink(selectedPhone.model, downPayment, term, weeklyPayment);
+    }
+
+    function updateWhatsAppLink(model, downPayment, term, weeklyPayment) {
+      const phoneNumber = '529541527926'; // tu número con lada
+      const message = `¡Hola Microcel! Me interesa cotizar el siguiente equipo:\n\n` +
+                      `➡️ Modelo: ${model}\n` +
+                      `💰 Enganche elegido: ${formatCurrency(downPayment)}\n` +
+                      `📅 Plazo: ${term} Semanas\n` +
+                      `💳 Pago Semanal Estimado: ${formatCurrency(weeklyPayment)}\n\n` +
+                      `Pronto iré a visitarlos a la tienda en Avenida 5 de mayo, colonia Balbuena, Río Grande, Oaxaca, frente a farmacias Doctor Borrego.`;
+      whatsappLink.href = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+    }
+
+    // Buscador
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      const filtered = PHONES_DATA.filter(phone => phone.model.toLowerCase().includes(query));
+      renderCatalog(filtered);
+    });
+
+    // Ordenar por precio
+    document.getElementById('sort-price').addEventListener('click', () => {
+      const sorted = [...PHONES_DATA].sort((a, b) => a.price - b.price);
+      renderCatalog(sorted);
+    });
+
+    window.onload = loadPhoneData;
+  </script>
+</body>
+</html>
+
